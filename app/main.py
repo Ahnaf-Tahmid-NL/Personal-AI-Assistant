@@ -1,11 +1,16 @@
 
 from fastapi import FastAPI
 
+from app.api.auth.router import router as auth_router
+from app.core.config import settings
+
 app = FastAPI(
     title="AURA AI Agent",
     description="A general-purpose personal AI assistant",
-    version="0.1.0",
+    version=settings.APP_VERSION,
 )
+
+app.include_router(auth_router, prefix=settings.API_PREFIX)
 
 
 @app.get("/")

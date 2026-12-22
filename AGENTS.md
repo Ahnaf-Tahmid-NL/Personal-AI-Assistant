@@ -52,6 +52,14 @@ Use dependency injection where appropriate.
 
 Avoid unnecessary abstractions and overengineering.
 
+Use repository pattern for database operations and do not write database operations inside controllers.
+
+Do not write any logic inside the routers do that only inside controllers.
+
+In /api folder write there will be module folders each module folder should have router, controller, service
+
+While implementing any module always implement corresponding tests in the /tests folder
+
 ## 4. Python Coding Standards
 
 - Follow PEP 8.
