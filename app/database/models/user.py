@@ -33,6 +33,9 @@ class User(Base, TimestampMixin):
     type_id: Mapped[int] = mapped_column(
         ForeignKey("user_types.id"), nullable=False
     )
+    subscription: Mapped[str] = mapped_column(
+        String(50), nullable=False, server_default=text("'free'")
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
     )
