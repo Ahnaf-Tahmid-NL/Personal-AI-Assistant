@@ -1,4 +1,8 @@
+import json
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import RedirectResponse
 
 from app.api.auth.controller import (
     AuthController,
@@ -6,6 +10,7 @@ from app.api.auth.controller import (
     get_current_user,
 )
 from app.api.auth.service import AuthService
+from app.core.config import settings
 from app.database.models.user import User
 from app.schemas.auth import (
     LoginRequest,
@@ -74,10 +79,22 @@ async def oauth_login(
     return await controller.oauth_login(provider, service)
 
 
-@router.get("/oauth/{provider}/callback", response_model=TokenResponse)
+@router.get("/oauth/{provider}/callback")
 async def oauth_callback(
     provider: OAuthProvider,
     code: str = Query(..., min_length=1),
     service: AuthService = Depends(get_auth_service),
-) -> TokenResponse:
-    return await controller.oauth_callback(provider, code, service)
+) -> RedirectResponse:
+    token_response = await controller.oauth_callback(provider, code, service)
+    fragment = urlencode(
+        {
+            "access_token": token_response.access_token,
+            "refresh_token": token_response.refresh_token,
+            "user": json.dumps(token_response.user.model_dump()),
+        }
+    )
+    redirect_url = (
+        f"{settings.FRONTEND_URL.rstrip('/')}"
+        f"/auth/oauth/{provider.value}/callback#{fragment}"
+    )
+    return RedirectResponse(url=redirect_url, status_code=status.HTTP_302_FOUND)

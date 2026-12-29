@@ -25,6 +25,7 @@ def make_mock_chat_service():
     db.commit = AsyncMock()
     llm_service = AsyncMock()
     llm_service.generate_reply = AsyncMock(return_value="Hello! How can I help?")
+    llm_service.generate_title = AsyncMock(return_value="FastAPI Help")
     llm_service.extract_important_memory = AsyncMock(return_value=None)
 
     service = ChatService(db=db, llm_service=llm_service)
@@ -32,9 +33,13 @@ def make_mock_chat_service():
     service.message_repo = AsyncMock()
     service.memory_repo = AsyncMock()
     service.subscription_repo = AsyncMock()
+    service.user_role_repo = AsyncMock()
+    service.user_role_repo.get_by_role = AsyncMock(return_value=None)
 
     service.conversation_repo.get_by_id_and_user = AsyncMock(
-        return_value=SimpleNamespace(id=10, user_id=1, is_active=True)
+        return_value=SimpleNamespace(
+            id=10, user_id=1, title="Existing chat", is_active=True
+        )
     )
     service.memory_repo.get_relevant_memories = AsyncMock(return_value=[])
     service.message_repo.get_by_conversation = AsyncMock(return_value=[])
@@ -178,5 +183,70 @@ def test_chat_tier1_daily_limit_and_reset():
         assert resp.json()["remaining_messages"] == 19
         service.subscription_repo.reset_user_limit.assert_awaited_once()
         service.subscription_repo.increment_user_limit.assert_awaited_once()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chat_new_conversation_generates_llm_title():
+    user = make_user(subscription="free")
+    service, llm_service, db = make_mock_chat_service()
+    created_conv = SimpleNamespace(
+        id=20, user_id=1, title="New chat", is_active=True
+    )
+    service.conversation_repo.create = AsyncMock(return_value=created_conv)
+    llm_service.generate_title = AsyncMock(return_value="Python Async Guide")
+
+    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_chat_service] = lambda: service
+
+    try:
+        client = TestClient(app)
+        resp = client.post(
+            "/api/chat",
+            json={"message": "Can you explain how async and await work in Python?"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["conversation_id"] == 20
+        assert data["title"] == "Python Async Guide"
+        assert created_conv.title == "Python Async Guide"
+        llm_service.generate_title.assert_awaited_once_with(
+            "Can you explain how async and await work in Python?"
+        )
+        db.commit.assert_awaited_once()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_chat_enforces_max_reply_characters_from_user_role():
+    user = make_user(subscription="free")
+    service, llm_service, _ = make_mock_chat_service()
+    service.user_role_repo.get_by_role = AsyncMock(
+        return_value=SimpleNamespace(
+            role="free",
+            conversation_message_limit=8,
+            daily_message_limit=20,
+            max_reply_characters=10,
+        )
+    )
+    service.subscription_repo.get_or_create_user_limit = AsyncMock(
+        return_value=SimpleNamespace(
+            user_id=1, message_count=0, last_reset_at=datetime.now(timezone.utc)
+        )
+    )
+    llm_service.generate_reply = AsyncMock(return_value="A" * 50)
+
+    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_chat_service] = lambda: service
+
+    try:
+        client = TestClient(app)
+        resp = client.post(
+            "/api/chat",
+            json={"conversation_id": 10, "message": "Write a long reply"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["reply"] == "A" * 10
+        assert len(resp.json()["reply"]) == 10
     finally:
         app.dependency_overrides.clear()

@@ -8,6 +8,7 @@ from app.database.models.message import Message
 from app.database.models.activity import Activity, ActivityType
 from app.database.models.agent_config import Policy, AgentRestriction
 from app.database.models.subscription import SubscriptionTier, UserMessageLimit
+from app.database.models.user_role import UserRole
 
 __all__ = [
     "UserType",
@@ -22,4 +23,5 @@ __all__ = [
     "AgentRestriction",
     "SubscriptionTier",
     "UserMessageLimit",
+    "UserRole",
 ]

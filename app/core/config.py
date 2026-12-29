@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     JWT_REFRESH_DAYS_TO_EXPIRE: int = 7
 
     # OAuth2 Settings
+    FRONTEND_URL: str = "http://localhost:5173"
     GOOGLE_CLIENT_ID: str | None = None
     GOOGLE_CLIENT_SECRET: str | None = None
     GOOGLE_REDIRECT_URI: str | None = None

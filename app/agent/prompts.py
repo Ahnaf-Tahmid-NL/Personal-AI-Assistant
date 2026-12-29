@@ -10,3 +10,9 @@ If there is nothing important to remember (e.g., greetings, generic questions, t
 
 User: {user_message}
 Assistant: {assistant_reply}"""
+
+TITLE_GENERATION_PROMPT = """Generate a suitable title for a conversation starting with the following prompt.
+Keep the title as short as possible (ideally 2 to 5 words).
+Return only the title as plain text, with no quotation marks, prefixes, or trailing punctuation.
+
+Prompt: {user_message}"""

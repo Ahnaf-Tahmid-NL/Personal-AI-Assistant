@@ -1,18 +1,37 @@
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from app.agent.prompts import MEMORY_EXTRACTION_PROMPT, SYSTEM_PROMPT
+from app.agent.prompts import (
+    MEMORY_EXTRACTION_PROMPT,
+    SYSTEM_PROMPT,
+    TITLE_GENERATION_PROMPT,
+)
 from app.core.config import settings
 
 
 class LLMService:
     """Service for interacting with the Gemini LLM."""
 
-    def __init__(self, model: str = "gemini-2.5-flash") -> None:
+    def __init__(self, model: str = "gemini-3.5-flash-lite") -> None:
         self._llm = ChatGoogleGenerativeAI(
             model=model,
             google_api_key=settings.GOOGLE_API_KEY,
         )
+
+    @staticmethod
+    def _extract_text(content) -> str:
+        """Normalize LangChain/Gemini response content into plain text."""
+        if isinstance(content, str):
+            return content.strip()
+        if isinstance(content, list):
+            parts: list[str] = []
+            for block in content:
+                if isinstance(block, str):
+                    parts.append(block)
+                elif isinstance(block, dict) and "text" in block:
+                    parts.append(str(block["text"]))
+            return "\n".join(parts).strip()
+        return str(content).strip()
 
     async def generate_reply(
         self,
@@ -44,7 +63,7 @@ class LLMService:
         messages.append(HumanMessage(content=user_message))
 
         response = await self._llm.ainvoke(messages)
-        return str(response.content).strip()
+        return self._extract_text(response.content)
 
     async def extract_important_memory(
         self, user_message: str, assistant_reply: str
@@ -55,7 +74,20 @@ class LLMService:
             assistant_reply=assistant_reply,
         )
         response = await self._llm.ainvoke([HumanMessage(content=prompt)])
-        result = str(response.content).strip()
+        result = self._extract_text(response.content)
         if not result or result.upper() == "NONE":
             return None
         return result
+
+    async def generate_title(self, user_message: str) -> str:
+        """Generate a concise conversation title from the first user prompt."""
+        prompt = TITLE_GENERATION_PROMPT.format(user_message=user_message)
+        response = await self._llm.ainvoke([HumanMessage(content=prompt)])
+        result = self._extract_text(response.content)
+        title = result.strip().strip('"\'').rstrip(".")
+        if not title:
+            fallback = user_message.strip()[:40]
+            if len(user_message.strip()) > 40:
+                fallback += "..."
+            return fallback or "New chat"
+        return title[:255]

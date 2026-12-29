@@ -19,6 +19,26 @@ class MessageRepository:
         )
         return list(result.scalars().all())
 
+    async def get_paginated_by_conversation(
+        self,
+        conversation_id: int,
+        limit: int = 20,
+        before_id: int | None = None,
+    ) -> tuple[list[Message], bool]:
+        query = select(Message).where(
+            Message.conversation_id == conversation_id
+        )
+        if before_id is not None:
+            query = query.where(Message.id < before_id)
+
+        result = await self.db.execute(
+            query.order_by(Message.id.desc()).limit(limit + 1)
+        )
+        rows = list(result.scalars().all())
+        has_more = len(rows) > limit
+        items = list(reversed(rows[:limit]))
+        return items, has_more
+
     async def count_user_messages(self, conversation_id: int) -> int:
         result = await self.db.execute(
             select(func.count(Message.id)).where(
