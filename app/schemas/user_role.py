@@ -8,12 +8,16 @@ class CreateUserRoleRequest(BaseModel):
     daily_message_limit: int = Field(..., ge=0)
     conversation_message_limit: int = Field(..., ge=0)
     max_reply_characters: int = Field(..., ge=0)
+    max_long_memories: int = Field(..., ge=0)
+    max_file_uploads_per_chat: int = Field(..., ge=0)
 
 
 class UpdateUserRoleLimitsRequest(BaseModel):
     daily_message_limit: int | None = Field(default=None, ge=0)
     conversation_message_limit: int | None = Field(default=None, ge=0)
     max_reply_characters: int | None = Field(default=None, ge=0)
+    max_long_memories: int | None = Field(default=None, ge=0)
+    max_file_uploads_per_chat: int | None = Field(default=None, ge=0)
 
 
 class UserRoleResponse(BaseModel):
@@ -24,6 +28,8 @@ class UserRoleResponse(BaseModel):
     daily_message_limit: int
     conversation_message_limit: int
     max_reply_characters: int
+    max_long_memories: int
+    max_file_uploads_per_chat: int
     created_by: int | None
     created_at: datetime
     updated_by: int | None

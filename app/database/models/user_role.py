@@ -35,6 +35,12 @@ class UserRole(Base):
     max_reply_characters: Mapped[int] = mapped_column(
         Integer, nullable=False
     )
+    max_long_memories: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    max_file_uploads_per_chat: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
     created_by: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id"), nullable=True
     )

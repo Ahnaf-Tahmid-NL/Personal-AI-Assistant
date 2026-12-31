@@ -9,6 +9,8 @@ from app.database.models.activity import Activity, ActivityType
 from app.database.models.agent_config import Policy, AgentRestriction
 from app.database.models.subscription import SubscriptionTier, UserMessageLimit
 from app.database.models.user_role import UserRole
+from app.database.models.document import Document
+from app.database.models.document_chunk import DocumentChunk
 
 __all__ = [
     "UserType",
@@ -24,4 +26,6 @@ __all__ = [
     "SubscriptionTier",
     "UserMessageLimit",
     "UserRole",
+    "Document",
+    "DocumentChunk",
 ]

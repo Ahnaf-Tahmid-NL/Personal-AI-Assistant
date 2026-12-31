@@ -32,6 +32,8 @@ class UserRoleRepository:
         daily_message_limit: int,
         conversation_message_limit: int,
         max_reply_characters: int,
+        max_long_memories: int,
+        max_file_uploads_per_chat: int,
         created_by: int | None = None,
     ) -> UserRole:
         user_role = UserRole(
@@ -39,6 +41,8 @@ class UserRoleRepository:
             daily_message_limit=daily_message_limit,
             conversation_message_limit=conversation_message_limit,
             max_reply_characters=max_reply_characters,
+            max_long_memories=max_long_memories,
+            max_file_uploads_per_chat=max_file_uploads_per_chat,
             created_by=created_by,
         )
         self.db.add(user_role)
@@ -52,6 +56,8 @@ class UserRoleRepository:
         daily_message_limit: int | None = None,
         conversation_message_limit: int | None = None,
         max_reply_characters: int | None = None,
+        max_long_memories: int | None = None,
+        max_file_uploads_per_chat: int | None = None,
         updated_by: int | None = None,
     ) -> UserRole:
         if daily_message_limit is not None:
@@ -60,6 +66,10 @@ class UserRoleRepository:
             user_role.conversation_message_limit = conversation_message_limit
         if max_reply_characters is not None:
             user_role.max_reply_characters = max_reply_characters
+        if max_long_memories is not None:
+            user_role.max_long_memories = max_long_memories
+        if max_file_uploads_per_chat is not None:
+            user_role.max_file_uploads_per_chat = max_file_uploads_per_chat
         user_role.updated_by = updated_by
         await self.db.flush()
         await self.db.refresh(user_role)

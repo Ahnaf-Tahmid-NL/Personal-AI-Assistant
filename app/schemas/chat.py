@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class ChatRequest(BaseModel):
     conversation_id: int | None = Field(default=None, gt=0)
+    document_id: int | None = Field(default=None, gt=0)
     message: str = Field(..., min_length=1, max_length=10000)
 
 

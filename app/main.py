@@ -4,6 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth.router import router as auth_router
 from app.api.chat.router import router as chat_router
+from app.api.documents.router import router as documents_router
+from app.api.memories.router import router as memories_router
 from app.api.roles.router import router as roles_router
 from app.core.config import settings
 
@@ -26,6 +28,8 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix=settings.API_PREFIX)
 app.include_router(chat_router, prefix=settings.API_PREFIX)
+app.include_router(documents_router, prefix=settings.API_PREFIX)
+app.include_router(memories_router, prefix=settings.API_PREFIX)
 app.include_router(roles_router, prefix=settings.API_PREFIX)
 
 

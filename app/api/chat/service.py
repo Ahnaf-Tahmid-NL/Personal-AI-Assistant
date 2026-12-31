@@ -6,7 +6,11 @@ from app.database.models.user import User
 from app.database.repositories.conversation_repository import (
     ConversationRepository,
 )
-from app.database.repositories.memory_repository import MemoryRepository
+from app.database.repositories.document_repository import DocumentRepository
+from app.database.repositories.memory_repository import (
+    MemoryRepository,
+    is_duplicate_memory,
+)
 from app.database.repositories.message_repository import MessageRepository
 from app.database.repositories.subscription_repository import (
     SubscriptionRepository,
@@ -36,6 +40,13 @@ DEFAULT_MAX_REPLY_CHARACTERS = {
     "admin": 15000,
 }
 
+DEFAULT_MAX_LONG_MEMORIES = {
+    "free": 8,
+    "tier-1": 16,
+    "tier-2": 32,
+    "admin": 32,
+}
+
 
 class ConversationNotFoundError(Exception):
     pass
@@ -52,6 +63,7 @@ class ChatService:
         self.db = db
         self.llm_service = llm_service
         self.conversation_repo = ConversationRepository(db)
+        self.document_repo = DocumentRepository(db)
         self.message_repo = MessageRepository(db)
         self.memory_repo = MemoryRepository(db)
         self.subscription_repo = SubscriptionRepository(db)
@@ -194,6 +206,49 @@ class ChatService:
         )
         memory_texts = [m.memory for m in memories]
 
+        # RAG: retrieve document chunks if this conversation has uploaded files
+        rag_chunks: list[dict[str, str]] = []
+        target_document_id = payload.document_id
+        total_chunks = await self.document_repo.count_chunks_by_conversation(
+            user.id, conversation.id, document_id=target_document_id
+        )
+        if total_chunks > 0:
+            # For small documents, send all chunks in order so holistic prompts
+            # ("rate the 1st essay", "compare both essays") see the full text.
+            if total_chunks <= 25:
+                matches = await self.document_repo.get_all_chunks_by_conversation(
+                    user_id=user.id,
+                    conversation_id=conversation.id,
+                    document_id=target_document_id,
+                )
+            else:
+                from app.api.documents.controller import _embedding_service
+
+                query_vectors = await _embedding_service.embed_texts(
+                    [payload.message]
+                )
+                matches = (
+                    await self.document_repo.search_similar_chunks(
+                        user_id=user.id,
+                        conversation_id=conversation.id,
+                        query_embedding=query_vectors[0],
+                        limit=12,
+                        document_id=target_document_id,
+                    )
+                    if query_vectors
+                    else []
+                )
+
+            rag_chunks = [
+                {
+                    "document_id": str(chunk.document_id),
+                    "file_name": file_name,
+                    "chunk_index": str(chunk.chunk_index),
+                    "content": chunk.content,
+                }
+                for chunk, file_name in matches
+            ]
+
         previous_messages = await self.message_repo.get_by_conversation(
             conversation.id
         )
@@ -210,6 +265,7 @@ class ChatService:
             history=history,
             user_message=payload.message,
             memories=memory_texts,
+            document_chunks=rag_chunks,
         )
 
         max_reply_characters = (
@@ -232,17 +288,29 @@ class ChatService:
         if user_limit is not None:
             await self.subscription_repo.increment_user_limit(user_limit)
 
-        important_memory = await self.llm_service.extract_important_memory(
-            payload.message, reply
+        existing_memory_records = await self.memory_repo.list_by_user(user.id)
+        existing_memory_texts = [m.memory for m in existing_memory_records]
+        max_memories = (
+            user_role.max_long_memories
+            if user_role is not None
+            else DEFAULT_MAX_LONG_MEMORIES.get(tier_name, 8)
         )
-        if important_memory:
-            await self.memory_repo.create(
-                user_id=user.id,
-                memory=important_memory,
-                memory_type="conversation",
-                source=f"conversation:{conversation.id}",
-                importance=3,
+        if len(existing_memory_records) < max_memories:
+            important_memory = await self.llm_service.extract_important_memory(
+                payload.message,
+                reply,
+                existing_memories=existing_memory_texts,
             )
+            if important_memory and not is_duplicate_memory(
+                important_memory, existing_memory_texts
+            ):
+                await self.memory_repo.create(
+                    user_id=user.id,
+                    memory=important_memory,
+                    memory_type="conversation",
+                    source=f"conversation:{conversation.id}",
+                    importance=3,
+                )
 
         await self.db.commit()
 
